@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>대학 주점 QR 주문</title>
+  <style>
+    :root {
+      --bg:#0f172a; /* slate-900 */
+      --card:#111827; /* gray-900 */
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --accent:#22c55e; /* green-500 */
+      --accent-2:#3b82f6; /* blue-500 */
+      --danger:#ef4444; /* red-500 */
+      --border:#1f2937; /* gray-800 */
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Apple SD Gothic Neo, Malgun Gothic, "Apple Color Emoji", "Segoe UI Emoji"; background: var(--bg); color: var(--text); }
+    .container { max-width: 980px; margin: 24px auto; padding: 16px; }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand .logo { width:42px; height:42px; border-radius:12px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 10px 30px rgba(59,130,246,.35); }
+    .brand h1 { margin:0; font-size: 20px; }
+    .card { background: var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+    .grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+    @media (max-width: 720px){ .grid { grid-template-columns: 1fr; } }
+    .menu-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; border:1px solid var(--border); border-radius:14px; }
+    .menu-title { font-weight:600; }
+    .price { color: var(--muted); font-size: 14px; }
+    .qty { display:flex; align-items:center; gap:8px; }
+    .btn { appearance:none; border:1px solid var(--border); background:#0b1220; color:var(--text); padding:8px 12px; border-radius:10px; cursor:pointer; transition:.18s ease; }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+    .btn-icon { width:34px; height:34px; display:grid; place-items:center; font-weight:700; }
+    .btn-accent { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: none; color:white; }
+    .btn-danger { background: var(--danger); border: none; color:white; }
+    .muted { color: var(--muted); }
+    .row { display:flex; gap:12px; }
+    .row > * { flex:1; }
+    input, select { width:100%; background:#0b1220; border:1px solid var(--border); color:var(--text); padding:10px 12px; border-radius:10px; }
+    label { font-size: 14px; color: var(--muted); display:block; margin-bottom:6px; }
+    .cart { display:flex; flex-direction:column; gap:10px; }
+    .cart-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px dashed var(--border); border-radius:12px; }
+    .total { display:flex; align-items:center; justify-content:space-between; font-weight:700; padding:12px; border-top:1px solid var(--border); margin-top:6px; }
+    .pill { display:inline-flex; align-items:center; gap:8px; background:#0b1220; border:1px solid var(--border); padding:6px 10px; border-radius:100px; font-size:12px; color:var(--muted); }
+    footer { text-align:center; margin-top:24px; color: var(--muted); font-size:12px; }
+    .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #0b1220; color: #e5e7eb; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; display:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>대학 주점 QR 주문</h1>
+          <div class="muted" style="font-size:13px">테이블에서 QR을 스캔해 바로 주문해 주세요</div>
+        </div>
+      </div>
+      <div class="pill" id="cartBadge">장바구니 0개 · 0원</div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2 style="margin:0 0 10px 0">메뉴</h2>
+      <div class="grid" id="menuGrid"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2 style="margin:0 0 10px 0">주문 정보</h2>
+      <div class="row">
+        <div>
+          <label for="tableNo">좌석/테이블 번호</label>
+          <input id="tableNo" placeholder="예: A12" />
+        </div>
+        <div>
+          <label for="name">주문자 이름</label>
+          <input id="name" placeholder="예: 김학생" />
+        </div>
+        <div>
+          <label for="phone">연락처(선택)</label>
+          <input id="phone" placeholder="예: 010-1234-5678" />
+        </div>
+      </div>
+
+      <div class="cart" id="cartList" style="margin-top:12px"></div>
+      <div class="total"><span>합계</span><span id="grandTotal">0원</span></div>
+
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button class="btn btn-danger" id="resetBtn">장바구니 비우기</button>
+        <button class="btn btn-accent" id="submitBtn" style="flex:1">주문 전송</button>
+      </div>
+      <div class="muted" style="margin-top:8px; font-size:12px">※ 결제는 카운터에서 진행됩니다. (현장결제)</div>
+    </div>
+
+    <footer>© 대학 주점 QR 주문 데모</footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ======== 1) 메뉴 구성 ========
+    const MENU = [
+      { id: 'kimchijeon', name: '김치전', price: 4900 },
+      { id: 'gamjajeon', name: '감자전', price: 4900 },
+      { id: 'buldakjeon', name: '불닭전', price: 6900 },
+      { id: 'guksu', name: '김치말이국수', price: 4900 },
+    ];
+
+    // ======== 2) 상태 ========
+    const cart = new Map(); // id -> { ...item, qty }
+
+    function formatKRW(n){
+      return n.toLocaleString('ko-KR') + '원';
+    }
+
+    function toast(msg){
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 1800);
+    }
+
+    // ======== 3) UI 렌더링 ========
+    function renderMenu(){
+      const grid = document.getElementById('menuGrid');
+      grid.innerHTML = '';
+      MENU.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'menu-item';
+        div.innerHTML = `
+          <div>
+            <div class="menu-title">${item.name}</div>
+            <div class="price">${formatKRW(item.price)}</div>
+          </div>
+          <div class="qty">
+            <button class="btn btn-icon" data-act="dec" data-id="${item.id}">−</button>
+            <div id="qty-${item.id}" class="muted">${cart.get(item.id)?.qty || 0}</div>
+            <button class="btn btn-icon" data-act="inc" data-id="${item.id}">+</button>
+          </div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function renderCart(){
+      const list = document.getElementById('cartList');
+      list.innerHTML = '';
+      let total = 0, count = 0;
+      cart.forEach(item => {
+        const line = document.createElement('div');
+        line.className = 'cart-row';
+        const lineTotal = item.price * item.qty;
+        total += lineTotal; count += item.qty;
+        line.innerHTML = `
+          <div>${item.name} × ${item.qty}</div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="muted">${formatKRW(lineTotal)}</div>
+            <button class="btn btn-icon" data-act="dec" data-id="${item.id}">−</button>
+            <button class="btn btn-icon" data-act="inc" data-id="${item.id}">+</button>
+            <button class="btn" data-act="remove" data-id="${item.id}">삭제</button>
+          </div>
+        `;
+        list.appendChild(line);
+      });
+      document.getElementById('grandTotal').textContent = formatKRW(total);
+      document.getElementById('cartBadge').textContent = `장바구니 ${count}개 · ${formatKRW(total)}`;
+
+      // 메뉴 수량 숫자 업데이트
+      MENU.forEach(m => {
+        const el = document.getElementById('qty-' + m.id);
+        if(el) el.textContent = cart.get(m.id)?.qty || 0;
+      });
+    }
+
+    function add(id){
+      const base = MENU.find(m => m.id === id);
+      if(!base) return;
+      const cur = cart.get(id) || { ...base, qty: 0 };
+      cur.qty += 1;
+      cart.set(id, cur);
+      renderCart();
+    }
+    function dec(id){
+      const cur = cart.get(id);
+      if(!cur) return;
+      cur.qty = Math.max(0, cur.qty - 1);
+      if(cur.qty === 0) cart.delete(id);
+      else cart.set(id, cur);
+      renderCart();
+    }
+    function removeItem(id){ cart.delete(id); renderCart(); }
+
+    // 전역 클릭 핸들러
+    document.addEventListener('click', (e) => {
+      const act = e.target.getAttribute('data-act');
+      const id = e.target.getAttribute('data-id');
+      if(!act || !id) return;
+      if(act === 'inc') add(id);
+      if(act === 'dec') dec(id);
+      if(act === 'remove') removeItem(id);
+    });
+
+    // ======== 4) 제출(백엔드로 전송) ========
+    // 아래 URL을 Google Apps Script Web App 배포 URL로 교체하세요.
+    const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycby2xt-RxpAk31uQnqjvr1qQQQ1wunoSePWSbsZQHCss9DhQwByLg1CguGNTWpwXVCOQ6Q/exec'; // <- 반드시 /exec 로 끝나는 배포 URL
+
+    async function submitOrder(){
+      if(cart.size === 0){ toast('장바구니가 비어있어요'); return; }
+      const tableNo = document.getElementById('tableNo').value.trim();
+      const name = document.getElementById('name').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      if(!tableNo || !name){ toast('좌석번호와 이름을 입력하세요'); return; }
+
+      const items = Array.from(cart.values()).map(it => ({ id: it.id, name: it.name, price: it.price, qty: it.qty }));
+      const total = items.reduce((s, it) => s + it.price * it.qty, 0);
+      const payload = {
+        tableNo, name, phone,
+        items,
+        total,
+        orderId: 'ORD-' + Date.now()
+      };
+
+      try {
+let ok = false;
+let errMsg = '';
+
+try {
+  await fetch(WEBHOOK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' }, // preflight 회피
+    body: JSON.stringify(payload)
+  });
+  // 응답 객체를 쓰지 않고, 여기까지 오면 전송 성공으로 간주
+  ok = true;
+} catch (e) {
+  errMsg = String(e);
+}
+
+// fallback: no-cors (응답을 못 읽지만 서버에는 전송됨)
+if (!ok) {
+  try {
+    await fetch(WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: JSON.stringify(payload)
+    });
+    ok = true;
+  } catch (e2) {
+    errMsg += ' | no-cors fallback failed: ' + String(e2);
+  }
+}
+
+if (!ok) {
+  toast('전송 오류: ' + errMsg);
+  return;
+}
+
+
+if (!ok) throw new Error(errMsg || '전송 실패');
+        // 성공 처리
+        toast('주문이 전송되었습니다! 잠시만 기다려 주세요.');
+        cart.clear();
+        renderCart();
+        // 입력값 초기화
+        document.getElementById('tableNo').value='';
+        document.getElementById('name').value='';
+        document.getElementById('phone').value='';
+      } catch(err){
+        console.error(err);
+        toast('전송 오류가 발생했어요. 직원에게 말씀해 주세요.');
+      }
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', submitOrder);
+    document.getElementById('resetBtn').addEventListener('click', () => { cart.clear(); renderCart(); });
+
+    // 초기 렌더
+    renderMenu();
+    renderCart();
+  </script>
+</body>
+</html>
